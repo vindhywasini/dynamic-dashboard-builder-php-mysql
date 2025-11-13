@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dashboard Builder (No-CDN version)</title>
+<style>
+  /* ===== Clean dark editor (no external CSS needed) ===== */
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;
+    color:#e8eefc;
+    background:
+      radial-gradient(1200px 700px at 85% 40%, rgba(123,135,255,.35) 0%, rgba(11,16,32,0) 55%),
+      radial-gradient(1000px 600px at 80% 55%, rgba(90,162,255,.25) 0%, rgba(11,16,32,0) 60%),
+      linear-gradient(180deg, #0b1020 0%, #070b1a 100%);
+  }
+  .topbar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #263056;background:rgba(12,16,32,.7);backdrop-filter: blur(8px);position:sticky;top:0;z-index:50}
+  .brand{font-weight:900;letter-spacing:4px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{background:#111a3b;border:1px solid #263056;color:#e8eefc;padding:8px 12px;border-radius:10px;cursor:pointer}
+  .btn.primary{background:linear-gradient(90deg,#5aa2ff,#7b87ff);border:0}
+  .btn:hover{filter:brightness(1.08)}
+  .wrap{padding:16px}
+  #canvas{position:relative;width:100%;height:78vh;border:1px dashed #263056;border-radius:14px;background:rgba(8,12,26,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+  .hint{position:absolute;top:10px;left:12px;font-size:12px;color:#9aa3b2;transition:opacity .2s, transform .2s}
+
+  /* Widgets */
+  .block{
+    position:absolute;
+    border:1px solid #263056;
+    background:linear-gradient(180deg,#0c1433 0%, #0b122e 100%);
+    border-radius:14px;
+    box-shadow:0 24px 60px rgba(0,0,0,.35);
+    overflow:auto;
+    min-width:140px;
+    min-height:100px;
+    resize:both;
+  }
+  .block.selected{outline:2px solid #5aa2ff}
+  .bar{
+    height:40px;
+    background:rgba(13,20,48,.9);
+    border-bottom:1px solid #263056;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 10px;
+    cursor:grab;
+    border-top-left-radius:14px;
+    border-top-right-radius:14px;
+    user-select:none
+  }
+  .bar:active{cursor:grabbing}
+  .bar .title{color:#d3dbff;letter-spacing:.3px;font-weight:700;font-size:12px}
+  .bar .tools button{border:none;background:transparent;padding:2px 6px;color:#c7d4ff;font-size:16px;cursor:pointer}
+  .body{padding:14px;height:calc(100% - 40px)}
+  .muted{color:#9aa3b2}
+  .block.text .body h1{margin:0 0 8px 0;font-size:56px;line-height:1.05;letter-spacing:-.5px}
+  .block.text .body p{margin:0;font-size:22px;color:#9fb0e7}
+  .block.text .body[contenteditable="true"]{outline:none}
+  .block.text .body:focus{box-shadow:inset 0 0 0 2px rgba(90,162,255,.35)}
+  .block.image img{max-width:100%;display:block;border-radius:10px}
+  .notice{
+    position:fixed;
+    right:12px;
+    bottom:12px;
+    background:#1a2342;
+    border:1px solid #263056;
+    color:#e8eefc;
+    padding:10px 12px;
+    border-radius:8px;
+    display:none;
+  }
+
+  /* View mode: hide "boxes" and bars (clean dashboard) */
+  body.view-mode #canvas .block{
+    border:none;
+    background:transparent;
+    box-shadow:none;
+    resize:none;
+  }
+  body.view-mode #canvas .bar{
+    display:none;
+  }
+  body.view-mode .hint{
+    opacity:.6;
+    transform:translateY(-4px);
+    font-style:italic;
+  }
+
+  /* Simple text formatting toolbar */
+  .text-toolbar{
+    position:fixed;
+    top:72px; /* just under top bar */
+    left:50%;
+    transform:translateX(-50%);
+    display:none;
+    gap:8px;
+    padding:6px 10px;
+    border-radius:999px;
+    background:rgba(11,16,32,.96);
+    border:1px solid #263056;
+    box-shadow:0 18px 40px rgba(0,0,0,.45);
+    z-index:200;
+  }
+  .text-toolbar button{
+    border:none;
+    background:transparent;
+    color:#e8eefc;
+    padding:4px 8px;
+    font-size:13px;
+    cursor:pointer;
+    border-radius:999px;
+  }
+  .text-toolbar button:hover{
+    background:#111a3b;
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">SPATI.AL</div>
+    <div class="actions">
+      <button id="addText"  class="btn">+ Text</button>
+      <button id="addImage" class="btn">+ Image</button>
+      <input id="imageFile" type="file" accept="image/*" hidden>
+      <button id="addChart" class="btn">+ Chart</button>
+      <button id="reloadLayout" class="btn">Reload</button>
+      <button id="saveLayout" class="btn primary">Save Layout</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="canvas">
+      <div class="hint">Edit mode: drag by the top bar • Resize from edges • Double-click text to edit</div>
+    </div>
+  </div>
+
+  <div id="note" class="notice"></div>
+
+  <!-- Simple text formatting toolbar -->
+  <div id="textToolbar" class="text-toolbar">
+    <button type="button" data-cmd="bold"><b>B</b></button>
+    <button type="button" data-cmd="italic"><i>I</i></button>
+    <button type="button" data-size="inc">A+</button>
+    <button type="button" data-size="dec">A-</button>
+  </div>
+
+<script>
+/* ===========================================================
+   Vanilla JS implementation (no external libraries)
+   - Drag by top bar
+   - Resize via CSS
+   - Simple Canvas Bar Chart
+   - Save/Load via PHP APIs in ../api
+   - Edit mode vs View mode after Save
+=========================================================== */
+const API_BASE     = '../api';
+const canvas       = document.getElementById('canvas');
+const imgPick      = document.getElementById('imageFile');
+const note         = document.getElementById('note');
+const textToolbar  = document.getElementById('textToolbar');
+const hint         = document.querySelector('.hint');
+
+let zCounter       = 2;
+let activeTextBody = null;
+let isViewMode     = false;
+
+const uid = (p='w') => p + Math.random().toString(36).slice(2,10);
+const px  = n => Math.max(0, Math.round(n)) + 'px';
+
+function toast(msg, ms=1800){
+  note.textContent = msg;
+  note.style.display = 'block';
+  clearTimeout(note._t);
+  note._t = setTimeout(()=> note.style.display='none', ms);
+}
+
+/* ---- Edit/View mode helpers ---- */
+function enterViewMode(){
+  isViewMode = true;
+  document.body.classList.add('view-mode');
+  document.querySelectorAll('.block.text .body').forEach(b => b.contentEditable = 'false');
+  hideTextToolbar();
+  if (hint) hint.textContent = 'View mode: click any block or add a new one to edit again';
+}
+
+function exitViewMode(){
+  isViewMode = false;
+  document.body.classList.remove('view-mode');
+  document.querySelectorAll('.block.text .body').forEach(b => b.contentEditable = 'true');
+  if (hint) hint.textContent = 'Edit mode: drag by the top bar • Resize from edges • Double-click text to edit';
+}
+
+/* ---- Simple chart (no Chart.js) ---- */
+function drawSimpleBarChart(canvas, labels, values){
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // background
+  ctx.fillStyle = '#0b122e';
+  ctx.fillRect(0,0,W,H);
+
+  // axes
+  ctx.strokeStyle = '#41517a';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(40,10);
+  ctx.lineTo(40,H-30);
+  ctx.lineTo(W-10,H-30);
+  ctx.stroke();
+
+  // bars
+  const n   = values.length;
+  const max = Math.max(10, ...values);
+  const barW = (W - 70) / n * 0.7;
+
+  for (let i=0;i<n;i++){
+    const x = 40 + (i+0.15) * (W - 70)/n;
+    const h = (H-50) * (values[i]/max);
+    const y = H-30 - h;
+
+    ctx.fillStyle = '#5aa2ff';
+    ctx.fillRect(x, y, barW, h);
+
+    // labels
+    ctx.fillStyle = '#cfd7f2';
+    ctx.font = '12px system-ui';
+    ctx.fillText(labels[i], x, H-12);
+  }
+}
+
+/* ---- Block factory ---- */
+function createBlock({type='text', x=60, y=60, w=560, h=180, content=null, z=0} = {}){
+  const id = uid();
+  const el = document.createElement('div');
+  el.className = `block ${type}`;
+  el.dataset.id = id;
+  el.dataset.type = type;
+  el.style.left = px(x);
+  el.style.top  = px(y);
+  el.style.width  = px(w);
+  el.style.height = px(h);
+  el.style.zIndex = z || (zCounter++);
+
+  const bar   = document.createElement('div');
+  bar.className = 'bar';
+  const title = document.createElement('div');
+  title.className = 'title';
+  title.textContent = type.toUpperCase();
+  const tools = document.createElement('div');
+  tools.className   = 'tools';
+  const del   = document.createElement('button');
+  del.type  = 'button';
+  del.title = 'Delete';
+  del.textContent = '🗑';
+
+  tools.appendChild(del);
+  bar.appendChild(title);
+  bar.appendChild(tools);
+
+  const body = document.createElement('div');
+  body.className = 'body';
+
+  el.appendChild(bar);
+  el.appendChild(body);
+  canvas.appendChild(el);
+
+  // content
+  if (type === 'text'){
+    body.contentEditable = isViewMode ? 'false' : 'true';
+    body.innerHTML = content?.html || `<h1>Communicate with space using artificial intelligence &amp; machine learning.</h1><p>Simple as that.</p>`;
+  }
+
+  if (type === 'image'){
+    const img = document.createElement('img');
+    img.src = content?.src || '';
+    img.style.maxWidth  = '100%';
+    img.style.maxHeight = '100%';
+    img.style.display   = 'block';
+    body.appendChild(img);
+  }
+
+  if (type === 'chart'){
+    const c = document.createElement('canvas');
+    c.width  = 500;
+    c.height = 260;
+    body.appendChild(c);
+
+    const labels = content?.labels || ['Jan','Feb','Mar','Apr','May','Jun'];
+    const data   = content?.data   || Array.from({length:6},()=>Math.round(Math.random()*100)+10);
+
+    drawSimpleBarChart(c, labels, data);
+    // save config for persistence
+    el._chartConfig = { labels, data };
+  }
+
+  // selection ring + click to exit view mode
+  el.addEventListener('mousedown', (e) => {
+    if (isViewMode) {
+      // switch back to edit mode when clicking any block
+      exitViewMode();
+      if (el.dataset.type === 'text') {
+        const body = el.querySelector('.body');
+        body.contentEditable = 'true';
+        setTimeout(() => body.focus(), 0);
+      }
+    }
+    document.querySelectorAll('.block').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    el.style.zIndex = zCounter++;
+  });
+
+  // delete
+  del.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    el.remove();
+  });
+
+  // drag by bar (vanilla) – disabled in view mode
+  let dragState = null;
+  bar.addEventListener('mousedown', (e)=>{
+    if (isViewMode) return; // no dragging in view mode
+    e.preventDefault();
+    dragState = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origL : el.offsetLeft,
+      origT : el.offsetTop
+    };
+    document.addEventListener('mousemove', onDrag);
+    document.addEventListener('mouseup', endDrag, { once:true });
+  });
+
+  function onDrag(e){
+    if (!dragState) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    el.style.left = px(dragState.origL + dx);
+    el.style.top  = px(dragState.origT + dy);
+  }
+
+  function endDrag(){
+    dragState = null;
+    document.removeEventListener('mousemove', onDrag);
+  }
+
+  return el;
+}
+
+/* ---- Serialize / Restore ---- */
+function serialize(){
+  const out = [];
+  document.querySelectorAll('.block').forEach(el => {
+    const type = el.dataset.type;
+    const item = {
+      type,
+      // use real rendered position & size so resize() is saved correctly
+      x: el.offsetLeft,
+      y: el.offsetTop,
+      w: el.offsetWidth,
+      h: el.offsetHeight,
+      z: parseInt(el.style.zIndex) || 1,
+      content: null
+    };
+
+    if (type === 'text') {
+      item.content = { html: el.querySelector('.body')?.innerHTML || '' };
+    }
+    if (type === 'image') {
+      item.content = { src: el.querySelector('img')?.getAttribute('src') || '' };
+    }
+    if (type === 'chart') {
+      const cfg = el._chartConfig || {
+        labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+        data:   [10,20,30,40,50,60]
+      };
+      item.content = { labels: cfg.labels, data: cfg.data };
+    }
+
+    out.push(item);
+  });
+  return out;
+}
+
+async function loadLayout(){
+  // clear existing blocks
+  document.querySelectorAll('.block').forEach(b=>b.remove());
+  try{
+    const r = await fetch(`${API_BASE}/load_layout.php?name=default`);
+    const data = await r.json();
+    const layout = data.layout || [];
+    if (!layout.length){
+      // default starter blocks if nothing saved yet
+      exitViewMode(); // first-time: stay in edit mode
+      createBlock({type:'text',  x:60, y:60,  w:560, h:180});
+      createBlock({type:'chart', x:80, y:260, w:560, h:300});
+      return;
+    }
+    layout.forEach(item => createBlock(item));
+    // When loading a saved layout → start in view mode
+    enterViewMode();
+  }catch(err){
+    console.error(err);
+    toast('Could not load layout (check PHP/API).');
+    // still spawn defaults so UI is usable
+    exitViewMode();
+    createBlock({type:'text',  x:60, y:60,  w:560, h:180});
+    createBlock({type:'chart', x:80, y:260, w:560, h:300});
+  }
+}
+
+async function saveLayout(){
+  try{
+    const res = await fetch(`${API_BASE}/save_layout.php`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ name:'default', layout: serialize() })
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Save failed');
+    toast('Layout saved! Switched to view mode.');
+    enterViewMode();
+  }catch(err){
+    console.error(err);
+    toast('Save failed (check PHP/API).');
+  }
+}
+
+/* ---- Toolbar buttons ---- */
+document.getElementById('addText').onclick  = ()=>{
+  if (isViewMode) exitViewMode();
+  createBlock({type:'text',  x:60,  y:60,  w:560, h:180});
+};
+document.getElementById('addChart').onclick = ()=>{
+  if (isViewMode) exitViewMode();
+  createBlock({type:'chart', x:100, y:260, w:560, h:300});
+};
+document.getElementById('addImage').onclick = ()=>{
+  if (isViewMode) exitViewMode();
+  imgPick.click();
+};
+
+imgPick.addEventListener('change', async (e)=>{
+  if (!e.target.files.length) return;
+  if (isViewMode) exitViewMode();
+  const fd = new FormData();
+  fd.append('file', e.target.files[0]);
+  try{
+    const res = await fetch(`${API_BASE}/upload.php`, { method:'POST', body: fd });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Upload failed');
+    const el = createBlock({
+      type:'image',
+      x:80, y:120, w:340, h:240,
+      content:{src:json.path}
+    });
+    el.querySelector('img').src = json.path;
+    imgPick.value = '';
+  }catch(err){
+    console.error(err);
+    toast('Upload failed (check PHP permissions).');
+  }
+});
+
+document.getElementById('reloadLayout').onclick = loadLayout;
+document.getElementById('saveLayout').onclick   = saveLayout;
+
+/* ---- Rich text toolbar logic ---- */
+function showTextToolbar(){
+  if (isViewMode) return;
+  textToolbar.style.display = 'flex';
+}
+function hideTextToolbar(){
+  textToolbar.style.display = 'none';
+}
+
+/* When a text block gains focus, remember it & show toolbar */
+document.addEventListener('focusin', (e)=>{
+  if (isViewMode) return;
+  if (e.target.classList.contains('body') &&
+      e.target.parentElement.classList.contains('text')) {
+    activeTextBody = e.target;
+    showTextToolbar();
+  }
+});
+
+/* Hide toolbar when clicking outside any text block or toolbar */
+document.addEventListener('click', (e)=>{
+  if (!e.target.closest('.block.text') && !e.target.closest('#textToolbar')){
+    activeTextBody = null;
+    hideTextToolbar();
+  }
+});
+
+/* Toolbar button actions */
+textToolbar.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button');
+  if (!btn || !activeTextBody) return;
+  activeTextBody.focus();
+
+  const cmd = btn.dataset.cmd;
+  const sizeDir = btn.dataset.size;
+
+  if (cmd === 'bold' || cmd === 'italic'){
+    document.execCommand(cmd, false, null);
+    return;
+  }
+
+  if (sizeDir){
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (!activeTextBody.contains(range.commonAncestorContainer)) return;
+
+    let el = range.commonAncestorContainer;
+    if (el.nodeType === 3) el = el.parentElement;
+    const current = parseFloat(getComputedStyle(el).fontSize || '16');
+    const next = Math.max(10, Math.min(64, current + (sizeDir === 'inc' ? 2 : -2)));
+    el.style.fontSize = next + 'px';
+  }
+});
+
+/* Boot */
+loadLayout();
+</script>
+</body>
+</html>

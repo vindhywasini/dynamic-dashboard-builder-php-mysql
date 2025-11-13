@@ -1,0 +1,67 @@
+*{box-sizing:border-box}html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial}
+:root{
+  --bg:#070b1a;
+  --panel:#0f142b;
+  --muted:#9aa3b2;
+  --accent:#5aa2ff;
+  --accent-2:#7b87ff;
+  --text:#e8eefc;
+  --border:#263056;
+  --white:#ffffff;
+}
+/* Spacey blue hero-like background */
+body{
+  color:var(--text);
+  background:
+    radial-gradient(1200px 700px at 85% 40%, rgba(123,135,255,.35) 0%, rgba(11,16,32,0) 55%),
+    radial-gradient(1000px 600px at 80% 55%, rgba(90,162,255,.25) 0%, rgba(11,16,32,0) 60%),
+    linear-gradient(180deg, #0b1020 0%, #070b1a 100%);
+}
+
+/* Top app bar */
+.topbar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--border);background:rgba(12,16,32,.7);backdrop-filter: blur(8px);position:sticky;top:0;z-index:50}
+.brand{font-weight:900;letter-spacing:4px}
+.topnav a{color:var(--muted);margin:0 12px;text-decoration:none;font-weight:600}
+.topnav a.active,.topnav a:hover{color:var(--text)}
+.actions button{margin-left:10px}
+button{background:#111a3b;border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:10px;cursor:pointer}
+button.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));border:0;color:#fff}
+button.block{display:block;width:100%;margin:7px 0}
+
+/* Layout */
+.app{display:flex;min-height:calc(100vh - 64px - 32px)}
+.sidebar{width:280px;padding:16px;border-right:1px solid var(--border);background:rgba(10,14,28,.7)}
+.sidebar h3{margin:12px 0 6px 0;color:#c8d2f6}
+.muted{color:var(--muted)}
+
+.canvasWrap{flex:1;display:flex;align-items:stretch;justify-content:stretch;padding:16px}
+.board{flex:1;position:relative;border:1px dashed var(--border);border-radius:14px;background:rgba(8,12,26,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);min-height:72vh;overflow:hidden}
+.board .hint{position:absolute;top:12px;left:12px;font-size:12px;color:var(--muted)}
+
+/* Widgets */
+.widget{position:absolute;border:1px solid var(--border);background:linear-gradient(180deg,#0c1433 0%, #0b122e 100%);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.widget.selected{outline:2px solid var(--accent)}
+.widget .bar{height:40px;background:rgba(13,20,48,.9);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 10px;cursor:move;font-size:12px}
+.widget .title{color:#d3dbff;letter-spacing:.3px;font-weight:700}
+.widget .tools button{border:none;background:transparent;padding:4px 6px;color:#c7d4ff;opacity:.85}
+.widget .tools button:hover{opacity:1}
+.widget .body{padding:16px;height:calc(100% - 40px);overflow:auto}
+
+/* Text block look similar to the screenshot hero */
+.widget.text .body{padding:18px}
+.widget.text .body h1{margin:0 0 8px 0;font-size:56px;line-height:1.05;letter-spacing:-.5px}
+.widget.text .body p{margin:0;font-size:24px;color:#9fb0e7}
+.widget.text .body[contenteditable="true"]{outline:none}
+.widget.text .body:focus{box-shadow:inset 0 0 0 2px rgba(90,162,255,.35)}
+
+.widget.image img{max-width:100%;display:block;border-radius:10px}
+.widget.chart .body{padding:10px}
+
+/* Inspector panel */
+.inspector{border:1px solid var(--border);border-radius:12px;padding:10px;background:rgba(16,20,36,.65)}
+.inspector .row{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+.inspector label{color:#c7d4ff;font-size:12px}
+.inspector input[type="number"], .inspector select{width:130px;background:#0e1530;border:1px solid var(--border);color:#fff;padding:8px;border-radius:8px}
+
+/* Footer */
+.foot{height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted);border-top:1px solid var(--border)}
